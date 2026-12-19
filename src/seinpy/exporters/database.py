@@ -43,7 +43,8 @@ class ScriptLine(SQLModel, table=True):
         primary_key=True,
     )
     episode_id: str = Field(foreign_key="script.episode_id", index=True)
-    speaker: str
+    line_type: str = "dialogue"  # dialogue, setting, direction
+    speaker: str | None = None  # only for dialogue
     dialogue: str
 
     script: Optional["Script"] = Relationship(back_populates="lines")
@@ -108,6 +109,7 @@ def insert_script(session: Session, script: schema.Script) -> None:
     lines = [
         ScriptLine(
             episode_id=script.ref.episode_id,
+            line_type=line.line_type,
             speaker=line.speaker,
             dialogue=line.dialogue,
         )

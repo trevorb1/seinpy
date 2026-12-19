@@ -101,12 +101,44 @@ class TestScriptExtractor:
                 "episode_num": [1],
                 "episode_title": ["Episode 1"],
                 "episode_id": ["S01E01"],
+                "line_type": ["dialogue"],
                 "speaker": ["Jerry"],
                 "dialogue": ["Hi, I'm Jerry."],
             }
         )
         actual = extractor._coordinate_columns(df)
         assert_frame_equal(actual, expected)
+
+    def test_coordinate_columns_keeps_line_type(self, dummy_script_extractor):
+        df = pl.LazyFrame(
+            {
+                "line_type": ["setting"],
+                "speaker": pl.Series([None], dtype=pl.String),
+                "dialogue": ["Night club"],
+                "episode_id": ["S01E01"],
+                "episode_num": [1],
+                "episode_title": ["Episode 1"],
+            }
+        )
+        actual = dummy_script_extractor._coordinate_columns(df).collect()
+        assert actual["line_type"].to_list() == ["setting"]
+
+    def test_df_to_script_line_types(self, dummy_script_extractor):
+        df = pl.LazyFrame(
+            {
+                "episode_id": ["S01E02"] * 2,
+                "episode_num": [2] * 2,
+                "episode_title": ["Episode 2"] * 2,
+                "line_type": ["setting", "dialogue"],
+                "speaker": [None, "Jerry"],
+                "dialogue": ["Night club", "Hi, I'm Jerry."],
+            }
+        )
+        lines = dummy_script_extractor._df_to_script(df).script_lines
+        assert [(x.line_type, x.speaker, x.dialogue) for x in lines] == [
+            ("setting", None, "Night club"),
+            ("dialogue", "Jerry", "Hi, I'm Jerry."),
+        ]
 
     def test_coordinate_columns_fails(self, dummy_script_extractor):
         extractor = dummy_script_extractor

@@ -3,6 +3,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 from seinpy.exporters.csv import CsvExporter
+from seinpy.schema import Script, ScriptLine
 
 @pytest.fixture
 def expected_episode_df():
@@ -11,6 +12,7 @@ def expected_episode_df():
                 "episode_id": ["S01E02"] * 4,
                 "episode_num": [2] * 4,
                 "episode_title": ["Episode 2."] * 4,
+                "line_type": ["dialogue"] * 4,
                 "speaker": [
                     "Jerry",
                     "George",
@@ -56,6 +58,7 @@ class TestCsvExporter:
                 "episode_id": ["S01E02"] * 4,
                 "episode_num": [2] * 4,
                 "episode_title": ["Episode 2."] * 4,
+                "line_type": ["dialogue"] * 4,
                 "speaker": ["Jerry", "George", "Kramer", "Elaine"],
                 "dialogue": [
                     "Hi, I'm Jerry.",
@@ -66,6 +69,18 @@ class TestCsvExporter:
             }
         )
         assert_frame_equal(actual, expected)
+
+    def test_script_to_dataframe_without_speakers(self, fake_episode_ref):
+        """A script with only settings must still have a string speaker column."""
+        script = Script(
+            ref=fake_episode_ref,
+            script_lines=[ScriptLine(line_type="setting", dialogue="Night club")],
+        )
+        actual = CsvExporter._script_to_dataframe(script).collect()
+        assert actual.schema["speaker"] == pl.String
+        assert actual["line_type"].to_list() == ["setting"]
+        assert actual["speaker"].to_list() == [None]
+        assert actual["dialogue"].to_list() == ["Night club"]
 
     def test_credit_to_dataframe(self, fake_credit):
         actual = CsvExporter._credit_to_dataframe(fake_credit)

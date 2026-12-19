@@ -86,6 +86,20 @@ source = {
 
     Only `kaggle` is currently supported for script extraction
 
+#### Line Types
+
+Each script line has a `line_type`, so spoken dialogue can be separated from scene information:
+
+| `line_type` | `speaker` | Example `dialogue` |
+|---|---|---|
+| `dialogue` | Character name | `Hello, Newman.` |
+| `setting` | `None` | `Night club` |
+| `direction` | `None` | `(The clock reads 3:31. Kramer is sleeping.)` |
+
+```python
+spoken = [line for line in episode.script.script_lines if line.line_type == "dialogue"]
+```
+
 ### Credit Extraction Sources
 - **`omdb`**: Uses the Open Movie Database (OMDb) API. Requires `OMDB_API_KEY`.
 - **`rottentomatoes`**: Scrapes Rotten Tomatoes for ratings/credits.
