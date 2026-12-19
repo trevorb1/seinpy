@@ -127,9 +127,8 @@ class ScriptExtractor(ABC):
             .with_row_index(name="episode_num", offset=1)
         )
         if "episode_num" in df.collect_schema().names():
-            return df.drop("episode_num").join(ranked, on="episode_id", how="left")
-        else:
-            return df.join(ranked, on="episode_id", how="left")
+            df = df.drop("episode_num")
+        return df.join(ranked, on="episode_id", how="left", maintain_order="left")
 
     @staticmethod
     def _is_one_episode(df: pl.LazyFrame) -> bool:

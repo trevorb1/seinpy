@@ -15,12 +15,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python-version: ["3.12", "3.13", "3.14"]
+        python-version: ["3.13", "3.14", "3.15"]
         include:
-          - python-version: "3.14"
+          - python-version: "3.15"
             experimental: true
 
     continue-on-error: ${{ matrix.experimental == true }}
+
+    env:
+      # Override .python-version so each job tests its matrix version
+      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
       - uses: actions/checkout@v4
