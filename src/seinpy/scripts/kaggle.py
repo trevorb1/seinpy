@@ -29,20 +29,8 @@ PILOT_SCRIPT_LINE_COUNT = 211
 # "[Setting: Night club]" has the speaker "[Setting" and the dialogue "Night club]".
 SETTING_LABEL_PATTERN = r"(?i)^[\[(]\s*(setting|scene|location|cut to)$"
 
-# Same as above, but the opening bracket is missing in the source.
-SETTING_LABEL_NO_BRACKET_PATTERN = r"(?i)^(setting|scene|location|cut to)$"
-
 # Text that followed the colon without a space (ie. "9:15", "At JERRY:'s", "http://")
 NO_SPACE_AFTER_COLON_PATTERN = r"^(\d{2}\b|'s\b|//)"
-
-# Bracketed lines that are actually speech, mapped to who is speaking.
-BRACKETED_SPEAKERS = {
-    "(A woman rushes in and shouts": "Woman",
-    "(Movie Voice": "Movie Voice",
-    "(from the movie we hear this dialogue": "Movie Voice",
-    "(again, from the movie we hear this dialogue": "Movie Voice",
-    "(once again, from the movie we hear this dialogue": "Movie Voice",
-}
 
 
 class KaggleScriptExtractor(ScriptExtractor):
@@ -223,11 +211,7 @@ class KaggleScriptExtractor(ScriptExtractor):
         speaker = pl.col("speaker").str.strip_chars()
         dialogue = pl.col("dialogue").str.strip_chars()
 
-        is_speech = speaker.is_in(list(BRACKETED_SPEAKERS))
-        is_setting = speaker.str.contains(SETTING_LABEL_PATTERN) | (
-            speaker.str.contains(SETTING_LABEL_NO_BRACKET_PATTERN)
-            & dialogue.str.ends_with("]")
-        )
+        is_setting = speaker.str.contains(SETTING_LABEL_PATTERN)
         # A closed bracket is a normal speaker, ie. "(Alison through phone)"
         is_direction = speaker.str.contains(r"^[\[(]") & (
             speaker.str.count_matches(r"[\[(]") > speaker.str.count_matches(r"[\])]")
@@ -240,33 +224,19 @@ class KaggleScriptExtractor(ScriptExtractor):
             .then(pl.lit(":"))
             .otherwise(pl.lit(": "))
         )
-        # Only remove a closing bracket if its opening bracket was in the speaker
-        speech = (
-            pl.when(
-                dialogue.str.count_matches(r"\)") > dialogue.str.count_matches(r"\(")
-            )
-            .then(dialogue.str.replace(r"\s*\)$", ""))
-            .otherwise(dialogue)
-        )
 
         return df.with_columns(
-            pl.when(is_speech)
-            .then(pl.lit("dialogue"))
-            .when(is_setting)
+            pl.when(is_setting)
             .then(pl.lit("setting"))
             .when(is_direction)
             .then(pl.lit("direction"))
             .otherwise(pl.lit("dialogue"))
             .alias("line_type"),
-            pl.when(is_speech)
-            .then(speaker.replace(BRACKETED_SPEAKERS))
-            .when(is_setting | is_direction)
+            pl.when(is_setting | is_direction)
             .then(pl.lit(None, dtype=pl.String))
             .otherwise(pl.col("speaker"))
             .alias("speaker"),
-            pl.when(is_speech)
-            .then(speech)
-            .when(is_setting)
+            pl.when(is_setting)
             .then(dialogue.str.replace(r"\s*[\])}]$", ""))
             .when(is_direction)
             .then(pl.concat_str(speaker, separator, dialogue))

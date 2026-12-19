@@ -73,7 +73,6 @@ class TestKaggleScriptExtractor:
             ("[Setting", "Apartment}", ("setting", None, "Apartment")),
             ("[Cut To", "Armstrongs] ", ("setting", None, "Armstrongs")),
             ("(Scene", "At Elaines (AGAIN))", ("setting", None, "At Elaines (AGAIN)")),
-            ("Scene", "At Jerrys]", ("setting", None, "At Jerrys")),
             # directions
             (
                 "[Yankee Stadium",
@@ -96,17 +95,6 @@ class TestKaggleScriptExtractor:
                 ("direction", None, "(Plays music (Foghat: Slow Ride) loudly)"),
             ),
             ("[They arrive.", "", ("direction", None, "[They arrive.")),
-            # bracketed speech
-            (
-                "(Movie Voice",
-                "So Death Blow, we meet again ...)",
-                ("dialogue", "Movie Voice", "So Death Blow, we meet again ..."),
-            ),
-            (
-                "(again, from the movie we hear this dialogue",
-                "AHHHHHH (Explosion)",
-                ("dialogue", "Movie Voice", "AHHHHHH (Explosion)"),
-            ),
             # unchanged
             ("JERRY", "(sighs) Hi. ", ("dialogue", "JERRY", "(sighs) Hi. ")),
             ("JERRY (to Elaine)", "Hi.", ("dialogue", "JERRY (to Elaine)", "Hi.")),
@@ -115,7 +103,6 @@ class TestKaggleScriptExtractor:
                 "Hello?",
                 ("dialogue", "(Alison through phone)", "Hello?"),
             ),
-            ("Scene", "Not a heading", ("dialogue", "Scene", "Not a heading")),
         ],
     )
     def test_classify_lines(self, speaker, dialogue, expected):
