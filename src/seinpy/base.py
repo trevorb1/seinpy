@@ -104,8 +104,13 @@ class ScriptExtractor(ABC):
             episode_id=episode_id, episode_num=episode_num, episode_title=episode_title
         )
 
-        lines = list(zip(df["speaker"].to_list(), df["dialogue"].to_list()))
-        script_lines = [ScriptLine(speaker=line[0], dialogue=line[1]) for line in lines]
+        # line_type is optional; ScriptLine defaults to dialogue
+        line_cols = [
+            col for col in ["line_type", "speaker", "dialogue"] if col in df.columns
+        ]
+        script_lines = [
+            ScriptLine(**line) for line in df.select(line_cols).iter_rows(named=True)
+        ]
 
         return Script(ref=ref, script_lines=script_lines)
 
@@ -168,11 +173,20 @@ class ScriptExtractor(ABC):
     def _coordinate_columns(df: pl.LazyFrame) -> pl.LazyFrame:
         """Coordinate the columns of the dataframe.
 
+        If there is no line_type column, all lines are assumed to be dialogue.
+
         Args:
             df: The dataframe to coordinate.
+
+        Returns:
+            The dataframe with only the script columns, in a consistent order.
+
+        Raises:
+            ValueError: If a required column is missing.
         """
+        cols = df.collect_schema().names()
         if not all(
-            col in df.collect_schema().names()
+            col in cols
             for col in [
                 "episode_num",
                 "episode_title",
@@ -182,8 +196,17 @@ class ScriptExtractor(ABC):
             ]
         ):
             raise ValueError("Columns are not coordinated")
+        if "line_type" not in cols:
+            df = df.with_columns(pl.lit("dialogue").alias("line_type"))
         return df.select(
-            ["episode_num", "episode_title", "episode_id", "speaker", "dialogue"]
+            [
+                "episode_num",
+                "episode_title",
+                "episode_id",
+                "line_type",
+                "speaker",
+                "dialogue",
+            ]
         )
 
 

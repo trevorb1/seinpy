@@ -37,6 +37,30 @@ class TestScriptLine:
         assert script_line.speaker == "Jerry Seinfeld"
 
 
+    def test_script_line_defaults_to_dialogue(self):
+        script_line = ScriptLine(speaker="Jerry", dialogue="Hello Newman")
+        assert script_line.line_type == "dialogue"
+
+    @pytest.mark.parametrize("line_type", ["setting", "direction"])
+    def test_script_line_without_speaker(self, line_type):
+        script_line = ScriptLine(line_type=line_type, dialogue="Night club")
+        assert script_line.line_type == line_type
+        assert script_line.speaker is None
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {},
+            {"line_type": "setting", "speaker": "Jerry"},
+            {"line_type": "direction", "speaker": "Jerry"},
+            {"line_type": "unknown", "speaker": "Jerry"},
+        ],
+    )
+    def test_script_line_invalid(self, kwargs):
+        with pytest.raises(ValueError):
+            ScriptLine(dialogue="Hello Newman", **kwargs)
+
+
 class TestActor:
     def test_actor_capitalize(self):
         actor = Actor(name="jerry", role="Jerry")

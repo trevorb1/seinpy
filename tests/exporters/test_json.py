@@ -16,18 +16,22 @@ def expected_json():
         "script": {
             "script_lines": [
                 {
+                    "line_type": "dialogue",
                     "speaker": "Jerry",
                     "dialogue": "Hi, I'm Jerry.",
                 },
                 {
+                    "line_type": "dialogue",
                     "speaker": "George",
                     "dialogue": "Hi, I'm George.",
                 },
                 {
+                    "line_type": "dialogue",
                     "speaker": "Kramer",
                     "dialogue": "Hi, I'm Kramer.",
                 },
                 {
+                    "line_type": "dialogue",
                     "speaker": "Elaine",
                     "dialogue": "Hi, I'm Elaine.",
                 },

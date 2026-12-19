@@ -1,6 +1,7 @@
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, text
 
+from seinpy import schema
 from seinpy.exporters.database import (
     DatabaseExporter,
     Episode,
@@ -54,6 +55,27 @@ def test_insert_script(in_memory_engine, fake_script):
         assert script_lines[0].dialogue == "Hi, I'm Jerry."
         assert script_lines[3].speaker == "Elaine"
         assert script_lines[3].dialogue == "Hi, I'm Elaine."
+
+
+def test_insert_script_line_types(in_memory_engine, fake_episode_ref):
+    script = schema.Script(
+        ref=fake_episode_ref,
+        script_lines=[
+            schema.ScriptLine(line_type="setting", dialogue="Night club"),
+            schema.ScriptLine(speaker="Jerry", dialogue="Hi, I'm Jerry."),
+        ],
+    )
+    with Session(in_memory_engine) as session:
+        insert_script(session, script)
+        session.commit()
+
+        rows = session.exec(
+            text("SELECT line_type, speaker, dialogue FROM scriptline ORDER BY id")
+        ).all()
+        assert [tuple(row) for row in rows] == [
+            ("setting", None, "Night club"),
+            ("dialogue", "Jerry", "Hi, I'm Jerry."),
+        ]
 
 
 def test_insert_rating(in_memory_engine, fake_rating):
@@ -141,6 +163,27 @@ class TestDatabaseExporter:
                 assert episode.episode_title == "Episode 2."
         finally:
             engine.dispose()
+
+    def test_export_null_speaker_is_searchable(self, fake_episode, tmp_path):
+        """Test that lines without a speaker are in the search index."""
+        fake_episode.script.script_lines.append(
+            schema.ScriptLine(line_type="setting", dialogue="Night club")
+        )
+        save_path = tmp_path / "test.db"
+        DatabaseExporter().export([fake_episode], save_path)
+
+        engine = create_engine(f"sqlite:///{save_path.as_posix()}")
+        try:
+            with engine.connect() as conn:
+                rows = conn.execute(
+                    text(
+                        "SELECT speaker, dialogue FROM scriptline_fts "
+                        "WHERE scriptline_fts MATCH 'club'"
+                    )
+                ).all()
+        finally:
+            engine.dispose()
+        assert [tuple(row) for row in rows] == [(None, "Night club")]
 
     def test_export_invalid_extension(self, fake_episode, tmp_path):
         """Test that DatabaseExporter.export raises ValueError for invalid file extension."""

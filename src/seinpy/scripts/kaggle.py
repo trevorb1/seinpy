@@ -25,6 +25,25 @@ logger = logging.getLogger(__name__)
 # The pilot concludes at line 211, and line 212 begins "The Stakeout".
 PILOT_SCRIPT_LINE_COUNT = 211
 
+# The Kaggle dataset splits every line on the first colon, so bracketed text such as
+# "[Setting: Night club]" has the speaker "[Setting" and the dialogue "Night club]".
+SETTING_LABEL_PATTERN = r"(?i)^[\[(]\s*(setting|scene|location|cut to)$"
+
+# Same as above, but the opening bracket is missing in the source.
+SETTING_LABEL_NO_BRACKET_PATTERN = r"(?i)^(setting|scene|location|cut to)$"
+
+# Text that followed the colon without a space (ie. "9:15", "At JERRY:'s", "http://")
+NO_SPACE_AFTER_COLON_PATTERN = r"^(\d{2}\b|'s\b|//)"
+
+# Bracketed lines that are actually speech, mapped to who is speaking.
+BRACKETED_SPEAKERS = {
+    "(A woman rushes in and shouts": "Woman",
+    "(Movie Voice": "Movie Voice",
+    "(from the movie we hear this dialogue": "Movie Voice",
+    "(again, from the movie we hear this dialogue": "Movie Voice",
+    "(once again, from the movie we hear this dialogue": "Movie Voice",
+}
+
 
 class KaggleScriptExtractor(ScriptExtractor):
     """Extract scripts from Kaggle."""
@@ -145,7 +164,16 @@ class KaggleScriptExtractor(ScriptExtractor):
             right_on="episode_id",
             how="left",
             maintain_order="left_right",  # keep script lines in order
-        ).select(["episode_num", "episode_title", "episode_id", "speaker", "dialogue"])
+        ).select(
+            [
+                "episode_num",
+                "episode_title",
+                "episode_id",
+                "line_type",
+                "speaker",
+                "dialogue",
+            ]
+        )
 
     ###
     # Script processing
@@ -171,7 +199,79 @@ class KaggleScriptExtractor(ScriptExtractor):
                 }
             )
             .with_columns(pl.col("dialogue").fill_null(""))
+            .pipe(self._classify_lines)
             .pipe(self._correct_script_pilot_episode_id)
+        )
+
+    @staticmethod
+    def _classify_lines(df: pl.LazyFrame) -> pl.LazyFrame:
+        """Separate settings and stage directions from spoken dialogue.
+
+        Adds a line_type column and, for lines that are not dialogue, sets the speaker
+        to null and repairs the text that was split on the first colon:
+        - Settings keep only the description (ie. "Night club").
+        - Directions are rejoined (ie. "[Yankee Stadium: Payroll Office]").
+
+        Rows are never added or removed, as the pilot is split on line number.
+
+        Args:
+            df: The script dataframe with speaker and dialogue columns.
+
+        Returns:
+            The script dataframe with a line_type column.
+        """
+        speaker = pl.col("speaker").str.strip_chars()
+        dialogue = pl.col("dialogue").str.strip_chars()
+
+        is_speech = speaker.is_in(list(BRACKETED_SPEAKERS))
+        is_setting = speaker.str.contains(SETTING_LABEL_PATTERN) | (
+            speaker.str.contains(SETTING_LABEL_NO_BRACKET_PATTERN)
+            & dialogue.str.ends_with("]")
+        )
+        # A closed bracket is a normal speaker, ie. "(Alison through phone)"
+        is_direction = speaker.str.contains(r"^[\[(]") & (
+            speaker.str.count_matches(r"[\[(]") > speaker.str.count_matches(r"[\])]")
+        )
+
+        separator = (
+            pl.when(dialogue == "")
+            .then(pl.lit(""))
+            .when(dialogue.str.contains(NO_SPACE_AFTER_COLON_PATTERN))
+            .then(pl.lit(":"))
+            .otherwise(pl.lit(": "))
+        )
+        # Only remove a closing bracket if its opening bracket was in the speaker
+        speech = (
+            pl.when(
+                dialogue.str.count_matches(r"\)") > dialogue.str.count_matches(r"\(")
+            )
+            .then(dialogue.str.replace(r"\s*\)$", ""))
+            .otherwise(dialogue)
+        )
+
+        return df.with_columns(
+            pl.when(is_speech)
+            .then(pl.lit("dialogue"))
+            .when(is_setting)
+            .then(pl.lit("setting"))
+            .when(is_direction)
+            .then(pl.lit("direction"))
+            .otherwise(pl.lit("dialogue"))
+            .alias("line_type"),
+            pl.when(is_speech)
+            .then(speaker.replace(BRACKETED_SPEAKERS))
+            .when(is_setting | is_direction)
+            .then(pl.lit(None, dtype=pl.String))
+            .otherwise(pl.col("speaker"))
+            .alias("speaker"),
+            pl.when(is_speech)
+            .then(speech)
+            .when(is_setting)
+            .then(dialogue.str.replace(r"\s*[\])}]$", ""))
+            .when(is_direction)
+            .then(pl.concat_str(speaker, separator, dialogue))
+            .otherwise(pl.col("dialogue"))
+            .alias("dialogue"),
         )
 
     def _correct_script_pilot_episode_id(self, df: pl.LazyFrame) -> pl.LazyFrame:

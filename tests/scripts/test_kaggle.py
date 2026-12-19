@@ -65,6 +65,64 @@ class TestKaggleScriptExtractor:
         unique_episode_nums = df["episode_num"].unique().sort().to_list()
         assert unique_episode_nums == [1, 2, 3, 4]
 
+    @pytest.mark.parametrize(
+        "speaker, dialogue, expected",
+        [
+            # settings
+            ("[Setting", "Night club]", ("setting", None, "Night club")),
+            ("[Setting", "Apartment}", ("setting", None, "Apartment")),
+            ("[Cut To", "Armstrongs] ", ("setting", None, "Armstrongs")),
+            ("(Scene", "At Elaines (AGAIN))", ("setting", None, "At Elaines (AGAIN)")),
+            ("Scene", "At Jerrys]", ("setting", None, "At Jerrys")),
+            # directions
+            (
+                "[Yankee Stadium",
+                "Payroll Office]",
+                ("direction", None, "[Yankee Stadium: Payroll Office]"),
+            ),
+            (
+                "(The clock says 9",
+                "15 - they overslept)",
+                ("direction", None, "(The clock says 9:15 - they overslept)"),
+            ),
+            (
+                "[At JERRY",
+                "'s. He's on the phone]",
+                ("direction", None, "[At JERRY:'s. He's on the phone]"),
+            ),
+            (
+                "(Plays music (Foghat",
+                "Slow Ride) loudly)",
+                ("direction", None, "(Plays music (Foghat: Slow Ride) loudly)"),
+            ),
+            ("[They arrive.", "", ("direction", None, "[They arrive.")),
+            # bracketed speech
+            (
+                "(Movie Voice",
+                "So Death Blow, we meet again ...)",
+                ("dialogue", "Movie Voice", "So Death Blow, we meet again ..."),
+            ),
+            (
+                "(again, from the movie we hear this dialogue",
+                "AHHHHHH (Explosion)",
+                ("dialogue", "Movie Voice", "AHHHHHH (Explosion)"),
+            ),
+            # unchanged
+            ("JERRY", "(sighs) Hi. ", ("dialogue", "JERRY", "(sighs) Hi. ")),
+            ("JERRY (to Elaine)", "Hi.", ("dialogue", "JERRY (to Elaine)", "Hi.")),
+            (
+                "(Alison through phone)",
+                "Hello?",
+                ("dialogue", "(Alison through phone)", "Hello?"),
+            ),
+            ("Scene", "Not a heading", ("dialogue", "Scene", "Not a heading")),
+        ],
+    )
+    def test_classify_lines(self, speaker, dialogue, expected):
+        df = pl.LazyFrame({"speaker": [speaker], "dialogue": [dialogue]})
+        actual = KaggleScriptExtractor._classify_lines(df).collect()
+        assert actual.select("line_type", "speaker", "dialogue").row(0) == expected
+
     def test_read_episode_info(self, kaggle_extractor):
         episode_info = kaggle_extractor._read_episode_info()
         assert isinstance(episode_info, pl.LazyFrame)
@@ -239,6 +297,7 @@ class TestKaggleScriptExtractor:
                     ["The Seinfeld Chronicles"], dtype=schema["episode_title"]
                 ),
                 "episode_id": pl.Series(["S01E01"], dtype=schema["episode_id"]),
+                "line_type": pl.Series(["dialogue"], dtype=schema["line_type"]),
                 "speaker": pl.Series(["JERRY"], dtype=schema["speaker"]),
                 "dialogue": pl.Series(["Duplicate"], dtype=schema["dialogue"]),
             }

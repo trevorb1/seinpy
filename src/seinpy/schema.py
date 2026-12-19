@@ -2,11 +2,13 @@
 
 import logging
 import re
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
+
+LineType = Literal["dialogue", "setting", "direction"]
 
 
 def capitalize_name(value: str) -> str:
@@ -22,20 +24,35 @@ def capitalize_name(value: str) -> str:
 
 
 class ScriptLine(BaseModel):
-    """A single line of dialogue spoken by a character in an episode.
+    """A single line of an episode script.
 
     Attributes:
-        speaker: Character name speaking the dialogue.
-        dialogue: Spoken dialogue text.
+        line_type: What the line represents. Either spoken "dialogue", a "setting"
+            (scene heading), or a stage "direction".
+        speaker: Character name speaking the dialogue. Required for dialogue lines,
+            and None for settings and directions.
+        dialogue: Text of the line.
     """
 
-    speaker: str
+    line_type: LineType = "dialogue"
+    speaker: str | None = None
     dialogue: str
 
     @field_validator("speaker", mode="after")
-    def _capitalize(cls, value: str) -> str:
+    def _capitalize(cls, value: str | None) -> str | None:
         """Capitalize and clean speaker name."""
+        if value is None:
+            return value
         return capitalize_name(value)
+
+    @model_validator(mode="after")
+    def _validate_speaker(self) -> Self:
+        """Check that only dialogue lines have a speaker."""
+        if self.line_type == "dialogue" and self.speaker is None:
+            raise ValueError("speaker is required for dialogue lines")
+        if self.line_type != "dialogue" and self.speaker is not None:
+            raise ValueError(f"speaker must be None for {self.line_type} lines")
+        return self
 
 
 class Actor(BaseModel):

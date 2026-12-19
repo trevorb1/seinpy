@@ -32,6 +32,7 @@ class CsvExporter(Exporter):
         data = {}
         for key, value in script.model_dump().items():
             if key == "script_lines":
+                data["line_type"] = [x["line_type"] for x in value]
                 data["speaker"] = [x["speaker"] for x in value]
                 data["dialogue"] = [x["dialogue"] for x in value]
             elif key == "ref":
@@ -40,7 +41,8 @@ class CsvExporter(Exporter):
                     data[sub_key] = [sub_value] * num_lines
             else:
                 data[key] = [value] * num_lines
-        return pl.LazyFrame(data)
+        # speaker is null for settings and directions, so set the type explicitly
+        return pl.LazyFrame(data, schema_overrides={"speaker": pl.String})
 
     @staticmethod
     def _credit_to_dataframe(credit: Credit) -> pl.LazyFrame:
