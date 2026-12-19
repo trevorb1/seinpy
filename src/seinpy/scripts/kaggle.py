@@ -122,7 +122,7 @@ class KaggleScriptExtractor(ScriptExtractor):
         meta_cols = METADATA.select(["episode_id", "episode_num", "episode_title"])
         return (
             df.drop(["episode_num", "episode_title"])
-            .join(meta_cols, on="episode_id", how="left")
+            .join(meta_cols, on="episode_id", how="left", maintain_order="left")
             .pipe(self._coordinate_columns)
         )
 
@@ -140,7 +140,11 @@ class KaggleScriptExtractor(ScriptExtractor):
             The joined dataframe.
         """
         return episode_info.join(
-            script, left_on="episode_id", right_on="episode_id", how="left"
+            script,
+            left_on="episode_id",
+            right_on="episode_id",
+            how="left",
+            maintain_order="left_right",  # keep script lines in order
         ).select(["episode_num", "episode_title", "episode_id", "speaker", "dialogue"])
 
     ###

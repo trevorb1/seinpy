@@ -103,7 +103,10 @@ class CsvExporter(Exporter):
             dfs_to_concat.append(
                 reduce(
                     lambda left, right: left.join(
-                        right, how="inner", on=cols_to_join_on
+                        right,
+                        how="inner",
+                        on=cols_to_join_on,
+                        maintain_order="left",  # keep script lines in order
                     ),
                     dfs,
                 )
