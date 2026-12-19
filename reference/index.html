@@ -435,6 +435,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Script Extraction Sources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#line-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Line Types
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -650,6 +667,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Script Extraction Sources">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#line-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Line Types
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -783,6 +817,36 @@
 <p class="admonition-title">Warning</p>
 <p>Only <code>kaggle</code> is currently supported for script extraction</p>
 </div>
+<h4 id="line-types">Line Types</h4>
+<p>Each script line has a <code>line_type</code>, so spoken dialogue can be separated from scene information:</p>
+<table>
+<thead>
+<tr>
+<th><code>line_type</code></th>
+<th><code>speaker</code></th>
+<th>Example <code>dialogue</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dialogue</code></td>
+<td>Character name</td>
+<td><code>Hello, Newman.</code></td>
+</tr>
+<tr>
+<td><code>setting</code></td>
+<td><code>None</code></td>
+<td><code>Night club</code></td>
+</tr>
+<tr>
+<td><code>direction</code></td>
+<td><code>None</code></td>
+<td><code>(The clock reads 3:31. Kramer is sleeping.)</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="n">spoken</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">episode</span><span class="o">.</span><span class="n">script</span><span class="o">.</span><span class="n">script_lines</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">line_type</span> <span class="o">==</span> <span class="s2">&quot;dialogue&quot;</span><span class="p">]</span>
+</code></pre></div>
 <h3 id="credit-extraction-sources">Credit Extraction Sources</h3>
 <ul>
 <li><strong><code>omdb</code></strong>: Uses the Open Movie Database (OMDb) API. Requires <code>OMDB_API_KEY</code>.</li>
