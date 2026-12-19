@@ -43,6 +43,10 @@ jobs:
             cp badges/coverage.svg /tmp/badges-export/coverage.svg
           fi
 
+          # The raw report shares its name with the badge file tracked on the
+          # badges branch, and would block the checkout below
+          rm -f coverage.json
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin badges || true
