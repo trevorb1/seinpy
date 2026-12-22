@@ -189,7 +189,45 @@ class KaggleScriptExtractor(ScriptExtractor):
             .with_columns(pl.col("dialogue").fill_null(""))
             .pipe(self._classify_lines)
             .pipe(self._correct_script_pilot_episode_id)
+            .pipe(self._split_strike_dialogue)
         )
+
+    @staticmethod
+    def _split_strike_dialogue(df: pl.LazyFrame) -> pl.LazyFrame:
+        """Restore a joined speaker boundary in The Strike (issue #27).
+
+        The dataset flattened two turns into one row and dropped the colon
+        after the second speaker. Match the known episode and first speaker
+        because an uppercase name elsewhere can be part of the dialogue.
+
+        Args:
+            df: The classified script rows.
+
+        Returns:
+            Script rows with both turns in their original order.
+        """
+        speaker = pl.col("speaker")
+        dialogue = pl.col("dialogue")
+        turns = dialogue.str.extract_groups(
+            r"(?s)^(?<first>[^.!?]+[.!?]) JERRY (?<second>[A-Z].*)$"
+        )
+        first_turn = turns.struct.field("first")
+        second_turn = turns.struct.field("second")
+        joined_turns = (
+            (pl.col("episode_id") == "S09E10")
+            & (speaker == "WOMAN")
+            & first_turn.is_not_null()
+        )
+        return df.with_columns(
+            pl.when(joined_turns)
+            .then(pl.concat_list(speaker, pl.lit("JERRY")))
+            .otherwise(pl.concat_list(speaker))
+            .alias("speaker"),
+            pl.when(joined_turns)
+            .then(pl.concat_list(first_turn, second_turn))
+            .otherwise(pl.concat_list(dialogue))
+            .alias("dialogue"),
+        ).explode("speaker", "dialogue")
 
     @staticmethod
     def _classify_lines(df: pl.LazyFrame) -> pl.LazyFrame:

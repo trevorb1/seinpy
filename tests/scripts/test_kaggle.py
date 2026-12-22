@@ -65,6 +65,31 @@ class TestKaggleScriptExtractor:
         unique_episode_nums = df["episode_num"].unique().sort().to_list()
         assert unique_episode_nums == [1, 2, 3, 4]
 
+    def test_read_script_splits_joined_speakers(self, kaggle_extractor, tmp_path):
+        """Repair the known speaker boundary while preserving surrounding rows."""
+        (tmp_path / "scripts.csv").write_text(
+            ",Character,Dialogue,EpisodeNo,SEID,Season\n"
+            "0,ELAINE,Before.,10,S09E10,9\n"
+            "1,WOMAN,I saw JERRY yesterday. JERRY Thanks for coming.,10,S09E10,9\n"
+            "2,WOMAN,I saw JERRY yesterday.,10,S09E10,9\n"
+            "3,WOMAN,Welcome. JERRY Thanks for coming.,11,S09E11,9\n",
+            encoding="utf-8",
+        )
+        kaggle_extractor.zip_folder = tmp_path
+
+        assert (
+            kaggle_extractor._read_script()
+            .select("episode_id", "line_type", "speaker", "dialogue")
+            .collect()
+            .rows()
+        ) == [
+            ("S09E10", "dialogue", "ELAINE", "Before."),
+            ("S09E10", "dialogue", "WOMAN", "I saw JERRY yesterday."),
+            ("S09E10", "dialogue", "JERRY", "Thanks for coming."),
+            ("S09E10", "dialogue", "WOMAN", "I saw JERRY yesterday."),
+            ("S09E11", "dialogue", "WOMAN", "Welcome. JERRY Thanks for coming."),
+        ]
+
     @pytest.mark.parametrize(
         "speaker, dialogue, expected",
         [
